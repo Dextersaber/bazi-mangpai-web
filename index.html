@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>盲派八字</title>
+    <meta name="description" content="用农历生辰、出生地和性别起盲派八字盘，校正真太阳时，并给出宾主、体用、做功的参考说明。" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23f6f0e4' width='64' height='64'/%3E%3Crect x='8' y='8' width='48' height='48' fill='none' stroke='%239d2c28' stroke-width='3'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-size='28' fill='%239d2c28' font-family='serif'%3E命%3C/text%3E%3C/svg%3E" />
+    <script type="module" crossorigin src="./assets/index-BbIiGLvw.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-hq54BHhv.css">
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="mast">
+        <div class="seal" aria-hidden="true"><b>盲</b><b>派</b></div>
+        <div>
+          <p class="eyebrow">农历起盘 · 真太阳时 · 宾主体用</p>
+          <h1>盲派八字</h1>
+          <p class="lede">填写农历生日、出生地和性别。年柱过立春才换，月柱过节才换，日柱和时柱按出生地的真太阳时。</p>
+        </div>
+      </header>
+
+      <form id="form" class="sheet" novalidate>
+        <fieldset>
+          <legend>农历生辰</legend>
+          <div class="grid-date">
+            <label class="field">农历年
+              <input id="year" name="year" type="number" inputmode="numeric" min="1600" max="2100" required placeholder="如 1893" />
+            </label>
+            <label class="field">月
+              <select id="month" name="month">
+                <option value="1">正月</option>
+                <option value="2">二月</option>
+                <option value="3">三月</option>
+                <option value="4">四月</option>
+                <option value="5">五月</option>
+                <option value="6">六月</option>
+                <option value="7">七月</option>
+                <option value="8">八月</option>
+                <option value="9">九月</option>
+                <option value="10">十月</option>
+                <option value="11">十一月</option>
+                <option value="12">十二月</option>
+              </select>
+            </label>
+            <label class="field">日
+              <input id="day" name="day" type="number" inputmode="numeric" min="1" max="30" required placeholder="如 19" />
+            </label>
+          </div>
+          <label class="check leap">
+            <input id="leap" type="checkbox" />
+            <span id="leap-label">闰月</span>
+          </label>
+          <p id="leap-hint" class="hint">年份用 1600–2100 的农历年。春节前出生，仍填那个农历年，而不是新的公历年。</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>出生时刻</legend>
+          <div class="modes" role="radiogroup" aria-label="时刻记法">
+            <label><input type="radio" name="timemode" value="shichen" checked /> 时辰</label>
+            <label><input type="radio" name="timemode" value="clock" /> 钟点</label>
+          </div>
+          <div id="shichen-box">
+            <label class="field">时辰
+              <select id="shichen"></select>
+            </label>
+            <p class="hint">只知时辰时，取该时辰正中。晚子是所填日期当晚 23:30，早子是所填日期凌晨 00:30。日期按北京时间的钟面。</p>
+          </div>
+          <div id="clock-box" class="clock-grid" hidden>
+            <label class="field">时（0–23）
+              <input id="hour" type="number" inputmode="numeric" min="0" max="23" value="12" />
+            </label>
+            <label class="field">分（0–59）
+              <input id="minute" type="number" inputmode="numeric" min="0" max="59" value="0" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>出生位置</legend>
+          <div class="place-wrap">
+            <label class="field">城市或省份
+              <input id="place" type="search" autocomplete="off" placeholder="搜索，如长沙、湖南、乌鲁木齐" />
+            </label>
+            <ul id="place-list" class="place-list" hidden></ul>
+          </div>
+          <p id="place-picked" class="picked"></p>
+          <label class="check"><input id="manual" type="checkbox" /> 改为手动填写经度</label>
+          <label class="field">东经（度，东经为正）
+            <input id="lng" type="number" inputmode="decimal" step="0.01" min="-180" max="180" placeholder="选择城市后自动填入" disabled />
+          </label>
+          <p class="hint">真太阳时相对北京时间（东经 120°、东八区）校正：每差 1 度是 4 分钟，再加均时差。省名使用省会经度。</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>性别与日界</legend>
+          <div class="modes">
+            <label><input type="radio" name="gender" value="male" checked /> 乾造（男）</label>
+            <label><input type="radio" name="gender" value="female" /> 坤造（女）</label>
+          </div>
+          <label class="field">子时日界
+            <select id="boundary">
+              <option value="late-zi">晚子换日：23:00 起日柱算次日</option>
+              <option value="midnight">零点换日：23 点后日柱仍属当日</option>
+            </select>
+          </label>
+          <p class="hint">两种算法里，23:00 起的时柱都按次日日干起子。差别只在日柱。默认按传统「子时是一天的开始」。大运顺逆看年干阴阳和性别：阳男阴女顺，阴男阳女逆。</p>
+        </fieldset>
+
+        <div class="actions">
+          <button class="primary" type="submit">起盘</button>
+          <button class="ghost" type="button" id="ex-mao" title="农历一八九三年十一月十九辰时，湖南韶山，乾造">冬月十九辰时</button>
+          <button class="ghost" type="button" id="ex-leap" title="农历二〇二〇年闰四月初一午时，上海，坤造">闰四月初一</button>
+          <button class="ghost" type="button" id="ex-term" title="农历一九八七年腊月十七 22:43，北京，靠近立春">腊月十七交节</button>
+          <button class="ghost" type="button" id="ex-west" title="农历二〇二〇年闰四月廿四午时，乌鲁木齐，乾造">乌鲁木齐午时</button>
+        </div>
+        <p id="form-error" class="error" role="alert"></p>
+      </form>
+
+      <div id="result">
+        <section class="waiting sheet">
+          <p class="eyebrow">尚未起盘</p>
+          <p>盘面在起盘之后展开。四柱从左到右是年、月、日、时，右边再加所选大运。十神相对日主，地支颜色是本气五行。</p>
+        </section>
+      </div>
+
+      <footer class="site-foot">
+        <p>生辰在你的浏览器里计算，不会上传。说明文字是固定规则，不是对个人命运的断言。</p>
+      </footer>
+    </div>
+  </body>
+</html>
