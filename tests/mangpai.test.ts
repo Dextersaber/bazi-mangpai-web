@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { chartFromLunar } from '../src/chart'
-import { containsBannedClaim, describeLuck, readChart, readingText } from '../src/mangpai'
+import { chartFromBeijingClock, chartFromLunar, pickLuckIndex } from '../src/chart'
+import { containsBannedClaim, describeFlow, describeLuck, readChart, readingText } from '../src/mangpai'
+import { renderResult } from '../src/render'
 
 const mao = {
   year: 1893,
@@ -25,6 +26,24 @@ describe('盲派说明', () => {
     expect(text).toContain('妻')
     expect(containsBannedClaim(text)).toBeNull()
     expect(describeLuck(chart, chart.luck[1])).toContain('癸亥')
+    expect(text).toContain('癸巳')
+    expect(text).toContain('甲子')
+    expect(text).toContain('丁酉')
+    expect(text).toContain('甲辰')
+    expect(text).toContain('半合')
+    expect(text).toContain('七杀')
+    expect(text).toContain('正印')
+    const luckText = describeLuck(chart, chart.luck[1])
+    expect(luckText).toContain('巳')
+    expect(luckText).toContain('冲')
+    expect(luckText).toContain('1900')
+    expect(luckText).not.toContain('冲到日支')
+    const flow = chart.luck[1].flows[0]
+    expect(describeFlow(chart, flow, chart.luck[1])).toContain(flow.ganZhi)
+    const focused = readingText(readChart(chart, { luck: chart.luck[1], flow }))
+    expect(focused).toContain('大运')
+    expect(focused).toContain('流年')
+    expect(containsBannedClaim(focused)).toBeNull()
   })
 
   it('坤造写夫星，大运顺行的第一运不同', () => {
@@ -33,5 +52,45 @@ describe('盲派说明', () => {
     expect(text).toContain('夫')
     expect(text).not.toContain('妻星')
     expect(containsBannedClaim(text + describeLuck(chart, chart.luck[1]))).toBeNull()
+  })
+
+  it('不同的盘写到各自的字，大运默认不落在末运', () => {
+    const maoChart = chartFromLunar({ ...mao, gender: 'male' })
+    const earth = chartFromLunar({
+      year: 2020, month: 4, day: 24, leap: true, hour: 12, minute: 0,
+      gender: 'male', boundary: 'late-zi', longitude: 87.6, placeName: '乌鲁木齐市',
+    })
+    const officer = chartFromBeijingClock({ year: 1988, month: 2, day: 4, hour: 22, minute: 43, second: 0 }, {
+      gender: 'male', boundary: 'late-zi', longitude: 116.4, placeName: '北京市', trueSolar: true,
+    })
+    const metal = chartFromBeijingClock({ year: 2005, month: 12, day: 23, hour: 8, minute: 37, second: 0 }, {
+      gender: 'female', boundary: 'late-zi', longitude: 120, placeName: '东经120', trueSolar: false,
+    })
+    const texts = [maoChart, earth, officer, metal].map((chart) => readingText(readChart(chart)))
+    expect(new Set(texts).size).toBe(4)
+    expect(texts[0]).toContain('丁酉')
+    expect(texts[1]).not.toContain('丁酉')
+    expect(texts[1]).toContain('己丑')
+    expect(texts[1]).toContain('六冲')
+    expect(texts[1]).toContain('穿')
+    expect(texts[2]).toContain('己丑')
+    expect(texts[2]).toContain('合')
+    expect(texts[3]).toContain('夫')
+    expect(texts[3]).not.toContain('妻星')
+    expect(texts[3]).toContain('辛巳')
+    for (const text of texts) expect(containsBannedClaim(text)).toBeNull()
+    expect(pickLuckIndex(maoChart.luck, 2026)).toBe(1)
+    expect(maoChart.luck[pickLuckIndex(maoChart.luck, 2026)].ganZhi).toBe('癸亥')
+    expect(maoChart.luck[maoChart.luck.length - 1].ganZhi).not.toBe('癸亥')
+    expect(earth.luck[pickLuckIndex(earth.luck, 2026)].ganZhi).toBe('')
+    expect(officer.luck[pickLuckIndex(officer.luck, 2026)].ganZhi).toBe('丁巳')
+    const html = renderResult(maoChart, readChart(maoChart, { luck: maoChart.luck[1], flow: maoChart.luck[1].flows[0] }), {
+      luckIndex: 1, flowYear: maoChart.luck[1].flows[0].year, todayYear: 2026,
+    })
+    expect(html).toContain('<svg')
+    expect(html).toContain('data-luck="1"')
+    expect(html).toContain('class="detail"')
+    expect(html).not.toContain('board-scroll')
+    expect(html).toContain('不在这张盘排出的大运里')
   })
 })

@@ -85,19 +85,26 @@ form.addEventListener('submit', (event) => {
 
 result.addEventListener('click', (event) => {
   if (!current) return
-  const target = event.target as HTMLElement
-  const luckButton = target.closest<HTMLButtonElement>('[data-luck]')
+  const target = event.target as Element
+  const luckButton = target.closest<Element>('[data-luck]')
   if (luckButton) {
-    luckIndex = Number(luckButton.dataset.luck)
+    luckIndex = Number((luckButton as HTMLElement).dataset.luck)
     flowYear = preferredFlow(current.luck[luckIndex])
     paint(false)
     return
   }
-  const flowButton = target.closest<HTMLButtonElement>('[data-flow]')
+  const flowButton = target.closest<Element>('[data-flow]')
   if (flowButton) {
-    flowYear = Number(flowButton.dataset.flow)
+    flowYear = Number((flowButton as HTMLElement).dataset.flow)
     paint(false)
   }
+})
+result.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  const target = event.target as Element
+  if (!target.closest('[data-luck], [data-flow]')) return
+  event.preventDefault()
+  target.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 })
 
 must<HTMLButtonElement>('#ex-mao').addEventListener('click', () => {
@@ -135,7 +142,9 @@ function submitForm(scroll: boolean): void {
 function paint(scroll: boolean): void {
   if (!current) return
   const today = new Date().getFullYear()
-  result.innerHTML = renderResult(current, readChart(current), { luckIndex, flowYear, todayYear: today })
+  const luck = current.luck[luckIndex]
+  const flow = luck?.flows.find((item) => item.year === flowYear) ?? luck?.flows[0]
+  result.innerHTML = renderResult(current, readChart(current, { luck, flow }), { luckIndex, flowYear, todayYear: today })
   if (!scroll) return
   const heading = result.querySelector('h2')
   result.scrollIntoView({ behavior: 'smooth', block: 'start' })

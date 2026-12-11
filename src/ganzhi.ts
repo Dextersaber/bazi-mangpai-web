@@ -127,6 +127,14 @@ export function controls(stemA: string, stemB: string): boolean {
   return CONTROLS[STEM_ELEMENT[stemA]] === STEM_ELEMENT[stemB]
 }
 
+export function elementGenerates(a: WuXing, b: WuXing): boolean {
+  return GENERATES[a] === b
+}
+
+export function elementControls(a: WuXing, b: WuXing): boolean {
+  return CONTROLS[a] === b
+}
+
 export function heElement(stemA: string, stemB: string): WuXing | null {
   if (STEM_HE[stemA] !== stemB) return null
   return STEM_HE_ELEMENT[stemA + stemB] ?? STEM_HE_ELEMENT[stemB + stemA] ?? null

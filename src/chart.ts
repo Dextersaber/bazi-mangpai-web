@@ -152,10 +152,14 @@ export function chartFromBeijingClock(clock: Clock, options: ChartOptions): Char
   }
 }
 
+/**
+ * 参考年落在某一步大运里，就选那一步（在世的人看到的是当下这十年）。
+ * 参考年已经走出排出的十年，或还没进入，改选第一步真正的大运。
+ * 历史命盘若按「超出末运就钳在最后一运」，盘面会停在末运上，例如一八九三年的盘在二〇二六年会显示一九八〇年代那一步。
+ */
 export function pickLuckIndex(luck: LuckPillar[], year: number): number {
   const hit = luck.findIndex((item) => year >= item.startYear && year <= item.endYear)
   if (hit >= 0) return hit
-  if (luck.length && year > luck[luck.length - 1].endYear) return luck.length - 1
   const first = luck.findIndex((item) => item.ganZhi)
   return first >= 0 ? first : 0
 }
