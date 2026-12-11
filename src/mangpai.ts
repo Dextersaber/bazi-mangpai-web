@@ -44,19 +44,6 @@ export interface ReadingFocus {
 
 const BANNED = ['必死', '必亡', '大凶', '癌症', '绝症', '短命', '早夭', '克死', '血光', '丧命']
 
-const PERSONALITY: Record<string, string> = {
-  甲: '性情坦直，要一条出得去的路。',
-  乙: '会转弯，也容易被旁边的字带着走。',
-  丙: '喜欢把事情摊开，旺时容易一下烧过。',
-  丁: '人细，不靠声势，里面有自己的火。',
-  戊: '能扛，重信用，变化太快时先守再动。',
-  己: '能容、务实，边界不清时什么都往自己这边揽。',
-  庚: '果断，要一个结果，也要给自己留回旋。',
-  辛: '精致、在意分寸，不宜长期处在粗砺的对抗里。',
-  壬: '思路活，需要一条河道，不然会散。',
-  癸: '细密，感受力强，也容易把一件事想很多遍。',
-}
-
 const GOD_GROUP: Record<string, string> = {
   比肩: '比劫', 劫财: '比劫', 食神: '食伤', 伤官: '食伤',
   偏财: '财', 正财: '财', 七杀: '官杀', 正官: '官杀', 偏印: '印', 正印: '印',
@@ -193,7 +180,7 @@ function flowParagraphs(chart: Chart, flow: FlowYear, luck?: LuckPillar): string
     branchNotes.length ? `地支：${branchNotes.join('；')}。` : `地支${branch}与原局四支没有合、冲、刑、穿。`,
     luckNotes.length ? `相对这步${luck?.ganZhi}运：${luckNotes.join('；')}。` : '',
   ].filter(Boolean).join('')
-  return [flowVerdict(flow, god, stemNotes, branchNotes, luckNotes, luck), basis]
+  return [flowVerdict(flow, god, stemNotes, branchNotes), basis]
 }
 
 function binZhu(chart: Chart): string[] {
@@ -206,15 +193,17 @@ function binZhu(chart: Chart): string[] {
   const guestKind = yongKind(guestYong)
   const hostKind = yongKind(hostYong)
   let verdict = guestYong.length && hostYong.length
-    ? `宾主两边都有用，但不是同一件事。宾位${briefSpots(guestYong)}是外面的平台和压力，主位${briefSpots(hostYong)}是自己脚下要守的。人从年月取事，在日时收住。`
+    ? `宾主两边都有用，但不是同一件事。宾位${briefSpots(guestYong)}是${yongPlace(guestYong, '宾')}，主位${briefSpots(hostYong)}是${yongPlace(hostYong, '主')}。人从年月取事，在日时收住。`
     : guestYong.length
-      ? `用在宾、不在主。${guestKind}在年月，自己这一侧要靠合冲去取，不取就只是环境里的资源。`
+      ? `用在宾、不在主。${guestKind}在年月（${briefSpots(guestYong)}），自己这一侧要靠合冲去取，不取就只是环境里的${guestKind}。`
       : hostYong.length
-        ? `用在主、不在宾。${hostKind}贴在日时，年月更像环境，事情落在自己和家里。`
+        ? `用在主、不在宾。${hostKind}贴在日时（${briefSpots(hostYong)}），年月更像环境，事情落在自己和家里。`
         : '天干和本气都没有财官。用藏得深，这张盘不靠明面的财官做功。'
-  verdict += kongHits.length
-    ? `旬空${kong}落在${kongHits.map((pillar) => `${pillar.label}${pillar.zhi}`).join('、')}，这几支偏虚，岁运冲起或填实才显。`
-    : `日柱旬空${kong}没有填进四柱，地支是实的。`
+  verdict += kongHits.length === 1
+    ? `旬空${kong}落在${kongHits[0].label}${kongHits[0].zhi}，这一支偏虚，岁运冲起或填实才显。`
+    : kongHits.length > 1
+      ? `旬空${kong}落在${kongHits.map((pillar) => `${pillar.label}${pillar.zhi}`).join('、')}，这几支偏虚，岁运冲起或填实才显。`
+      : `日柱旬空${kong}没有填进四柱，地支是实的。`
   const basis = `四柱是${chart.pillars.map((pillar) => `${pillar.label}${pillar.gan}${pillar.zhi}${pillar.ganGod}`).join('，')}。`
   const lines = [verdict, basis]
   if (chart.yearNote) lines.push(chart.yearNote)
@@ -228,7 +217,8 @@ function tiYong(pillars: Pillar[]): string[] {
   const yong = spots.filter((spot) => spot.layer === '天干' && isYong(spot.god))
   const food = spots.filter((spot) => spot.layer === '天干' && (spot.god === '食神' || spot.god === '伤官'))
   const hiddenYong = spots.filter((spot) => spot.layer !== '天干' && isYong(spot.god))
-  const links = bridges(spots)
+  const visible = spots.filter((spot) => spot.layer === '天干' || spot.layer === '本气')
+  const links = bridges(visible)
   const sit = roleOf(day.ganElement, day.zhiElement)
   const sitLine = sit === '财'
     ? `身坐财，主位的底子是配偶宫里的${day.hide[0].god}`
@@ -255,10 +245,16 @@ function tiYong(pillars: Pillar[]): string[] {
           : primary.startsWith('财克印')
             ? '钱会削靠山'
             : '比劫会来分财'
-  const verdict = primary
+  const officerStems = yong.filter((spot) => spot.god === '正官' || spot.god === '七杀')
+  const transformed = links.some((line) => line.startsWith('杀印') || line.startsWith('官印'))
+  let verdict = primary
     ? `体用的主路是${primary.split('：')[0]}。${meaning}。${rest.length ? `旁边还有${rest.join('、')}。` : ''}${sitLine}。`
     : `体用之间没有一条又透又通的桥。${sitLine}。`
-  const basis = `天干上的体：${listSpots(ti) || '除了日主没有别的'}。天干上的用：${listSpots(yong) || '没有财官透出'}。天干上的食伤：${listSpots(food) || '没有'}。${hiddenYong.length ? `藏着的财官：${listSpots(hiddenYong, 6)}。` : '藏干里也没有财官。'}`
+  if (officerStems.length && !transformed) {
+    verdict = `官杀在${briefSpots(officerStems)}，印不在天干和本气上，化不成官印。${verdict}`
+  }
+  const visiblePrints = visible.filter((spot) => spot.god === '正印' || spot.god === '偏印')
+  const basis = `天干上的体：${listSpots(ti) || '除了日主没有别的'}。天干上的用：${listSpots(yong) || '没有财官透出'}。天干上的食伤：${listSpots(food) || '没有'}。印在天干或本气：${visiblePrints.length ? briefSpots(visiblePrints) : '没有'}。${hiddenYong.length ? `藏着的财官：${listSpots(hiddenYong, 6)}。` : '藏干里也没有财官。'}`
   return [verdict, basis]
 }
 
@@ -346,7 +342,7 @@ function personality(pillars: Pillar[]): string[] {
     ? `能靠的根在${roots.map((pillar) => `${pillar.label}${pillar.zhi}（${pillar.diShi}）`).join('、')}`
     : '四柱没有长生、临官、帝旺，根不在明处'
   const earth = BRANCH_ELEMENT[month.zhi] === '土' ? `${month.zhi}月土还有本气，四季的失令和土的本气叠在一起。` : ''
-  const verdict = `${day.gan}${day.ganElement}生在${month.zhi}月，${phaseLine[phase.phase]}。${PERSONALITY[day.gan]}${top.verdict}${rootLine}。`
+  const verdict = `${day.gan}${day.ganElement}生在${month.zhi}月，${phaseLine[phase.phase]}。${top.verdict}${rootLine}。`
   const basis = `${earth}月支${month.zhi}本气${month.hide[0].gan}为${month.hide[0].god}。${PHASE_GLOSS[phase.phase]}。${top.basis}`
   return [verdict, basis]
 }
@@ -389,7 +385,13 @@ function career(pillars: Pillar[]): string[] {
       ? `禄${lu}在${luPillar.label}，已被${luHits.map((pillar) => `${branchRelation(lu, pillar.zhi)}${pillar.zhi}`).join('、')}拉动，岗位是动的。`
       : `禄${lu}在${luPillar.label}，还没被合冲拉动。`
   }
-  const basis = `官杀：${officers.length ? briefSpots(officers) : '天干和本气不见'}。印：${prints.length ? prints.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、') : '不透'}。食伤透干：${foods.length ? foods.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、') : '没有'}。`
+  const printQi = spots.filter((spot) => (spot.god === '正印' || spot.god === '偏印') && spot.layer === '本气')
+  const printText = prints.length
+    ? `透干${prints.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、')}`
+    : printQi.length
+      ? `不透干，本气在${briefSpots(printQi)}`
+      : '天干和本气都没有'
+  const basis = `官杀：${officers.length ? briefSpots(officers) : '天干和本气不见'}。印：${printText}。食伤透干：${foods.length ? foods.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、') : '没有'}。`
   return [verdict, basis]
 }
 
@@ -411,6 +413,8 @@ function wealth(pillars: Pillar[]): string[] {
     verdict = `财透在宾位${exposed.map((spot) => `${spot.pillar.label}${spot.gan}${spot.god}`).join('、')}。钱在环境和平台里，要主位去合、去克，才进自己口袋。`
   } else if (exposed.length) {
     verdict = `财透在${exposed.map((spot) => `${spot.pillar.label}${spot.gan}${spot.god}`).join('、')}，钱有明路，落在${exposed.map((spot) => spot.pillar.side).join('、')}。`
+  } else if (wealthSpots.length) {
+    verdict = `财不透干，落在${briefSpots(wealthSpots)}。钱在地支里，要合冲才取得到。`
   }
   if (foods.length && exposed.length) {
     verdict += `${foods.map((spot) => `${spot.pillar.label}${spot.gan}${spot.god}`).join('、')}来生这笔财，钱是做出来的。`
@@ -448,6 +452,7 @@ function marriage(chart: Chart, luck?: LuckPillar): string[] {
   const spouseName = male ? '妻星' : '夫星'
   const found = spotsOf(chart.pillars).filter((spot) => spouseGods.includes(spot.god))
   const exposed = found.filter((spot) => spot.layer === '天干')
+  const hidden = found.filter((spot) => spot.layer !== '天干')
   const onPalace = spouseGods.includes(day.hide[0].god)
   const rels = chart.pillars.flatMap((pillar) => {
     if (pillar.key === 'day') return []
@@ -457,15 +462,20 @@ function marriage(chart: Chart, luck?: LuckPillar): string[] {
   const he = rels.filter((item) => item.rel.includes('合'))
   const chong = rels.filter((item) => item.rel.includes('冲'))
   const chuan = rels.filter((item) => item.rel.includes('穿'))
+  const elsewhere = hidden.filter((spot) => !(spot.pillar.key === 'day' && spot.layer === '本气'))
   let verdict = ''
-  if (onPalace && !exposed.length) {
-    verdict += `${spouseName}不在天干上，就坐在配偶宫${day.zhi}里。${male ? '婚姻和财是同一个字' : '夫星和配偶宫是同一个字'}。`
-  } else if (exposed.length && !onPalace) {
-    verdict += `${spouseName}透在${exposed.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、')}，人在${[...new Set(exposed.map((spot) => spot.pillar.side))].join('、')}，不坐在日支脚下。`
+  if (!found.length) {
+    verdict += `${spouseName}四柱不显，天干和藏干里都没有。婚姻主要看日支${day.zhi}，以及岁运来冲来合。`
   } else if (onPalace && exposed.length) {
-    verdict += `${spouseName}既透出，又坐在日支${day.zhi}，关系不容易只守一处。`
+    verdict += `${spouseName}透在${exposed.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、')}，又坐在日支${day.zhi}，关系不容易只守一处。`
+  } else if (onPalace) {
+    verdict += `${spouseName}不在天干上，坐在配偶宫${day.zhi}里。${male ? '婚姻和财是同一个字' : '夫星和配偶宫是同一个字'}。`
+    if (elsewhere.length) verdict += `另外还藏在${briefSpots(elsewhere)}。`
+  } else if (exposed.length) {
+    verdict += `${spouseName}透在${exposed.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、')}，人在${[...new Set(exposed.map((spot) => spot.pillar.side))].join('、')}，不坐在日支脚下。`
+    if (hidden.length) verdict += `藏干里还有${briefSpots(hidden)}。`
   } else {
-    verdict += `${spouseName}四柱不显，婚姻主要看日支${day.zhi}，以及岁运来冲来合。`
+    verdict += `${spouseName}不透干，藏在${briefSpots(hidden)}。日支${day.zhi}仍是配偶宫，本气是${day.hide[0].god}。`
   }
   if (he.length && !chong.length) {
     verdict += `${he.map((item) => `${item.pillar.label}${item.pillar.zhi}`).join('、')}来合日支，合比冲显，牵绊重于散。${he.some((item) => item.pillar.side === '主') ? '绑在主位，和子女、归宿缠在一起。' : '宾位的字来牵婚姻。'}`
@@ -512,7 +522,9 @@ function kin(chart: Chart): string[] {
       ? `母亲这一层是显的。正印透在${motherStem.map((spot) => spot.pillar.label).join('、')}，靠山和养育写在明处。`
       : mother.length
         ? '母星正印只藏不透，母亲的象有，但不站到天干上。'
-        : `正印不出现，母亲这一层改看月柱${month.gan}${month.zhi}这个门户。`,
+        : spots.some((spot) => spot.god === '偏印' && spot.layer === '天干')
+          ? `正印不出现。偏印透在${spots.filter((spot) => spot.god === '偏印' && spot.layer === '天干').map((spot) => `${spot.pillar.label}${spot.gan}`).join('、')}，靠山是偏印，不是正印所代表的母亲。`
+          : `正印不出现，母亲这一层改看月柱${month.gan}${month.zhi}这个门户。`,
     fatherStem.length
       ? `父星偏财透在${fatherStem.map((spot) => `${spot.pillar.label}${spot.gan}`).join('、')}，父亲或外部的财比母亲更靠前。`
       : father.length
@@ -569,8 +581,12 @@ function health(pillars: Pillar[]): string[] {
       ? `${day.ganElement}当令，精力偏旺，宜有出口，别只往一处堆。`
       : `${day.gan}${day.ganElement}在${pillars[1].zhi}月处「${phase.phase}」，作息跟着这个气势走。`
   verdict += hits.length
-    ? `${hits.map((pillar) => `${pillar.label}${pillar.zhi}`).join('、')}动到日支，居住和身体的紧会一起出现，宜把作息放稳。`
-    : `日支${day.zhi}没有被冲或刑，紧不在配偶宫被打开。`
+    ? `${hits.map((pillar) => {
+      const rel = branchRelation(day.zhi, pillar.zhi) ?? ''
+      const kind = rel.includes('冲') ? '冲' : rel.includes('穿') && rel.includes('刑') ? '穿兼刑' : rel.includes('穿') ? '穿' : '刑'
+      return `${pillar.label}${pillar.zhi}${kind}到日支${day.zhi}`
+    }).join('、')}。居住和作息容易跟着紧，宜把作息放稳。`
+    : `日支${day.zhi}没有被冲，也没有被刑。`
   if (missing.length) verdict += `八字不见${missing.join('、')}，旧说会在${missing.map(elementHint).join('；')}上留神。`
   if (heavy.length) verdict += `${heavy.join('、')}偏多，劳逸不宜总堆在这一头。`
   return [
@@ -715,7 +731,9 @@ function collectWorks(pillars: Pillar[]): WorkItem[] {
     const element = heElement(day.gan, heTargets[0].gan)
     const gods = heTargets.map((pillar) => `${pillar.label}${pillar.gan}为${pillar.ganGod}（${pillar.side}）`).join('、')
     const contest = heTargets.length > 1 ? '两处以上同来相合，有争合，绑定不唯一。' : ''
-    const taking = isYong(heTargets[0].ganGod) ? '合上的是财官，日干直接去取用。' : '合上的是印比，帮助被绑到日主身上。'
+    const taking = isYong(heTargets[0].ganGod)
+      ? `合上的是${[...new Set(heTargets.map((pillar) => pillar.ganGod))].join('、')}，日干直接去取用。`
+      : '合上的是印比，帮助被绑到日主身上。'
     structural.push({
       score: 12 + heTargets.length,
       title: isYong(heTargets[0].ganGod) ? '日干合用' : '日干相合',
@@ -1008,40 +1026,61 @@ function luckVerdict(chart: Chart, luck: LuckPillar, god: string, stemNotes: str
   const echo = stemNotes.find((item) => item.includes('伏吟'))
   const echoed = echo?.match(/与(.+?)伏吟/)?.[1]
   if (echoed) bits.push(`运干与${echoed}伏吟，这一步把同一个字再加重`)
-  const chongKong = branchNotes.find((item) => item.includes('冲') && item.includes('旬空'))
-  if (chongKong) bits.push(`运支${luck.ganZhi[1]}冲开旬空里的字，这十年把原来偏虚的那一支激起来`)
-  else {
-    const struck = branchNotes.find((item) => item.includes('冲') && !item.includes('禄') && !item.includes('墓'))
-    if (struck) bits.push(`运支去${plain(struck)}`)
+  const lead = [...branchNotes].sort((a, b) => branchRank(b) - branchRank(a))[0]
+  if (lead) bits.push(branchSentence(luck.ganZhi[1], lead, '这十年').replace(/^地支/, '运支'))
+  if (branchNotes.some((item) => item.includes('墓')) && !(lead ?? '').includes('墓')) {
+    bits.push('这一步也碰到日主的墓，事情往收束走')
   }
-  if (branchNotes.some((item) => item.includes('冲日柱'))) bits.push('运支冲到配偶宫，居住和婚姻这十年会动')
-  if (branchNotes.some((item) => item.includes('冲日主的禄'))) bits.push('禄被运支冲到，岗位比原局更显')
-  if (branchNotes.some((item) => item.includes('就是日主的墓') || item.includes('冲开日主的墓'))) bits.push('墓被这步运碰到，事情往收束走，库里的字会被翻出来')
+  if (branchNotes.some((item) => item.includes('冲日主的禄')) && !(lead ?? '').includes('禄')) {
+    bits.push('禄也被运支冲到，岗位比原局更显')
+  }
   const dayYears = luck.flows.filter((flow) => branchRelation(flow.ganZhi[1], chart.pillars[2].zhi)).slice(0, 3)
   if (dayYears.length) bits.push(`配偶宫要盯${dayYears.map((flow) => `${flow.year}年${flow.ganZhi}`).join('、')}`)
   const body = bits.length ? `${bits.join('。')}。` : '这步运按上面的合冲来用。'
   return `${luck.ganZhi}运，虚岁${luck.startAge}–${luck.endAge}，公历${luck.startYear}–${luck.endYear}。${body}`
 }
 
-function flowVerdict(flow: FlowYear, god: string, stemNotes: string[], branchNotes: string[], luckNotes: string[], luck?: LuckPillar): string {
-  const group = GOD_GROUP[god] ?? ''
-  const bits: string[] = []
-  if (group === '财' && stemNotes.some((item) => item.includes('冲') && item.includes('印'))) {
-    bits.push('财透出来，却去冲印。这一年钱和事务顶文书、顶靠山，宜把进账和职务分开看')
-  } else if (stemNotes.some((item) => item.includes('冲') && item.includes('日主'))) {
-    bits.push(`${god}冲到日主，这一年规矩和压力贴身`)
-  } else if (stemNotes.some((item) => item.startsWith('合'))) {
-    bits.push(`天干来合原局，这一年的事容易和被合的那一柱绑在一起`)
-  } else if (group) {
-    bits.push(`${god}当值，主题是${group === '官杀' ? '责任' : group === '印' ? '文书和平台' : group === '财' ? '资源和事务' : group === '食伤' ? '表达和产出' : '同辈和自我'}`)
-  }
-  if (branchNotes.some((item) => item.includes('伏吟'))) bits.push('地支伏吟原局，是把已有的宫位再强调一遍')
-  if (branchNotes.some((item) => item.includes('冲日柱'))) bits.push('地支冲开配偶宫，居住和关系这一年会动')
-  if (branchNotes.some((item) => item.includes('冲日主的禄'))) bits.push('地支冲到禄的方位，岗位被引一下')
-  if (branchNotes.some((item) => item.includes('半合') || item.includes('合成'))) bits.push('地支去补原局的合局，合的力量加重')
-  if (branchNotes.some((item) => item.includes('填实'))) bits.push('这一年填实旬空，原来偏虚的字会显出来')
-  if (luckNotes.length && luck?.ganZhi) bits.push(`它落在${luck.ganZhi}运里，是这十年中的一环`)
-  return `${flow.year}年${flow.ganZhi}，虚岁${flow.age}。${bits.join('。')}。`
+function flowVerdict(flow: FlowYear, god: string, stemNotes: string[], branchNotes: string[]): string {
+  const stem = flow.ganZhi[0]
+  const branch = flow.ganZhi[1]
+  const named = stemNotes.map(plain).filter((item) => item.includes('柱') || item.includes('日主')).slice(0, 3)
+  const stemLine = named.length
+    ? `天干${stem}是${god}，${named.join('，')}`
+    : `天干${stem}是${god}，跟四柱天干没有合、冲`
+  const branchNote = [...branchNotes].sort((a, b) => branchRank(b) - branchRank(a))[0]
+  const branchLine = branchNote ? branchSentence(branch, branchNote, '这一年') : `地支${branch}与原局四支没有合、冲、刑、穿`
+  return `${flow.year}年${flow.ganZhi}，虚岁${flow.age}。${stemLine}。${branchLine}。`
+}
+
+function withoutKongLabel(note: string): string {
+  return note.replace(/日柱旬空/g, '')
+}
+
+function branchRank(note: string): number {
+  const text = withoutKongLabel(note)
+  if (/冲日柱/.test(text)) return 100
+  if (/[刑穿]日柱/.test(text)) return 90
+  if (/合日柱/.test(text)) return 80
+  if (note.includes('禄')) return 70
+  if (note.includes('墓')) return 60
+  if (note.includes('旬空') || note.includes('填实')) return 50
+  if (note.includes('冲')) return 40
+  if (note.includes('伏吟')) return 30
+  if (note.includes('合')) return 20
+  return 10
+}
+
+function branchSentence(branch: string, note: string, span: '这一年' | '这十年'): string {
+  const text = withoutKongLabel(note)
+  const clean = plain(note).replace(/^六合兼刑/, '合兼刑').replace(/^六冲兼刑/, '冲兼刑').replace(/^相穿兼刑/, '穿兼刑').replace(/^六冲/, '冲').replace(/^六合/, '合').replace(/^相穿/, '穿').replace(/^相刑/, '刑')
+  if (/冲日柱/.test(text)) return `地支${branch}${clean}，配偶宫被冲开，居住和关系${span}会动`
+  if (/[刑穿]日柱/.test(text)) return `地支${branch}${clean}，配偶宫被刑穿，婚姻宫${span}有磨`
+  if (/合日柱/.test(text)) return `地支${branch}${clean}，配偶宫被合住`
+  if (note.includes('禄')) return `地支${branch}冲到禄，岗位被引动`
+  if (note.includes('墓')) return `地支${branch}${note.includes('冲') ? '冲开墓' : '入墓'}，事情往收束走`
+  if (note.includes('旬空') && note.includes('冲')) return `地支${branch}冲开旬空里的字，原来偏虚的字被激起来`
+  if (note.includes('填实') || note.includes('旬空')) return `地支${branch}填实旬空，原来偏虚的字会显出来`
+  return `地支${branch}${clean}`
 }
 
 function workVerdict(pillars: Pillar[], works: WorkItem[]): string {
@@ -1074,6 +1113,19 @@ function yongKind(spots: Spot[]): string {
   if (wealth) return '财'
   if (officer) return '官杀'
   return '用'
+}
+
+function yongPlace(spots: Spot[], side: '宾' | '主'): string {
+  const wealth = spots.some((spot) => spot.god.includes('财'))
+  const officer = spots.some((spot) => spot.god === '七杀' || spot.god === '正官')
+  if (side === '宾') {
+    if (wealth && officer) return '外面的财和压力'
+    if (officer) return '外面的规矩和压力'
+    return '外面的资源和平台'
+  }
+  if (wealth && officer) return '自己脚下的财和责任'
+  if (officer) return '自己身边的责任'
+  return '自己脚下要守的财'
 }
 
 function plain(note: string): string {

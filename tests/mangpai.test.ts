@@ -130,4 +130,52 @@ describe('盲派说明', () => {
     expect(readings[2].sections.find((section) => section.id === 'marriage')?.paragraphs[0]).toContain('夫星')
     expect(readings[2].sections.find((section) => section.id === 'marriage')?.paragraphs[0]).not.toContain('妻星')
   })
+
+  it('夫星藏在别的支里时不说四柱不显，同一段不重复性情词', () => {
+    const charts = [
+      chartFromLunar({ ...mao, gender: 'male' }),
+      chartFromLunar({
+        year: 2020, month: 4, day: 1, leap: true, hour: 12, minute: 0,
+        gender: 'female', boundary: 'late-zi', longitude: 121.47, placeName: '上海市',
+      }),
+      chartFromLunar({
+        year: 2020, month: 4, day: 24, leap: true, hour: 12, minute: 0,
+        gender: 'male', boundary: 'late-zi', longitude: 87.6, placeName: '乌鲁木齐市',
+      }),
+      chartFromBeijingClock({ year: 1988, month: 2, day: 4, hour: 22, minute: 43, second: 0 }, {
+        gender: 'male', boundary: 'late-zi', longitude: 116.4, placeName: '北京市', trueSolar: true,
+      }),
+      chartFromBeijingClock({ year: 2005, month: 12, day: 23, hour: 8, minute: 37, second: 0 }, {
+        gender: 'female', boundary: 'late-zi', longitude: 120, placeName: '东经120', trueSolar: false,
+      }),
+    ]
+    const traits = ['声势', '务实', '能容', '在意结果', '精致', '果断', '坦直', '细密']
+    for (const chart of charts) {
+      const spouseGods = chart.gender === 'male' ? ['正财', '偏财'] : ['正官', '七杀']
+      const present = chart.pillars.some((pillar) => spouseGods.includes(pillar.ganGod) || pillar.hide.some((item) => spouseGods.includes(item.god)))
+      const luck = chart.luck.find((item) => item.ganZhi) ?? chart.luck[0]
+      const reading = readChart(chart, { luck, flow: luck.flows[0] })
+      const marriage = reading.sections.find((section) => section.id === 'marriage')?.paragraphs[0] ?? ''
+      if (present) expect(marriage).not.toContain('四柱不显')
+      for (const section of reading.sections) {
+        for (const paragraph of section.paragraphs) {
+          for (const trait of traits) {
+            expect(paragraph.split(trait).length - 1).toBeLessThanOrEqual(1)
+          }
+        }
+        for (const note of section.notes ?? []) {
+          for (const trait of traits) {
+            expect(note.text.split(trait).length - 1).toBeLessThanOrEqual(1)
+          }
+        }
+      }
+    }
+    const metal = charts[4]
+    const flow2010 = metal.luck.flatMap((item) => item.flows).find((item) => item.year === 2010)
+    expect(flow2010?.ganZhi).toBe('庚寅')
+    const flowText = describeFlow(metal, flow2010!, metal.luck.find((item) => item.flows.some((flow) => flow.year === 2010)))
+    expect(flowText).toContain('年柱乙')
+    expect(flowText).toContain('日柱巳')
+    expect(flowText).not.toContain('这十年中的一环')
+  })
 })
