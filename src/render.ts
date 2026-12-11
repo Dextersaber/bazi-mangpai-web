@@ -28,10 +28,7 @@ export function renderResult(chart: Chart, reading: Reading, view: ResultView): 
         <li><i class="wx wx-metal">金</i></li>
         <li><i class="wx wx-water">水</i></li>
       </ul>
-      ${luckTimeline(chart, view)}
-      <div class="essay essay-luck">
-        ${reading.sections.filter((section) => section.id === 'dayun' || section.id === 'liunian').map(sectionHtml).join('')}
-      </div>
+      ${luckTimeline(chart, view, reading)}
       <div class="essay">
         ${reading.sections.filter((section) => section.id !== 'dayun' && section.id !== 'liunian').map(sectionHtml).join('')}
       </div>
@@ -93,7 +90,7 @@ function wx(element: string, text: string): string {
   return `<b class="wx wx-${name}">${escapeHtml(text)}</b>`
 }
 
-function luckTimeline(chart: Chart, view: ResultView): string {
+function luckTimeline(chart: Chart, view: ResultView, reading: Reading): string {
   const inRange = chart.luck.some((item) => view.todayYear >= item.startYear && view.todayYear <= item.endYear)
   const selected = chart.luck[view.luckIndex]
   const rangeNote = inRange || !selected
@@ -118,14 +115,22 @@ function luckTimeline(chart: Chart, view: ResultView): string {
     const on = flow.year === view.flowYear ? ' is-selected' : ''
     return `<button type="button" class="flow${on}" data-flow="${flow.year}">${flow.year}<small>${escapeHtml(flow.ganZhi)}</small></button>`
   }).join('') ?? ''
+  const dayun = reading.sections.find((section) => section.id === 'dayun')
+  const flowSection = reading.sections.find((section) => section.id === 'liunian')
   return `<section class="luck-block">
     <h3>大运</h3>
-    <p>原局是主，岁运是宾。点一柱，罗盘外圈和下面两节会按这一步重写。虚岁按出生当年作一岁。</p>
+    <p class="hint">点一柱，罗盘和下面的断语按这一步重写。虚岁按出生当年作一岁。</p>
     ${rangeNote}
     <div class="luck-scroll">${cards}</div>
+    <div class="reading" id="dayun">${paragraphsHtml(dayun?.paragraphs ?? [])}</div>
     <h3>流年</h3>
     <div class="flow-scroll">${flows}</div>
+    <div class="reading" id="liunian">${paragraphsHtml(flowSection?.paragraphs ?? [])}</div>
   </section>`
+}
+
+function paragraphsHtml(paragraphs: string[]): string {
+  return paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')
 }
 
 function sectionHtml(section: Reading['sections'][number]): string {

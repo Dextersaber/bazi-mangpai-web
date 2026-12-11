@@ -92,5 +92,42 @@ describe('盲派说明', () => {
     expect(html).toContain('class="detail"')
     expect(html).not.toContain('board-scroll')
     expect(html).toContain('不在这张盘排出的大运里')
+    expect(html.match(/<h3>大运<\/h3>/g)?.length).toBe(1)
+    expect(html.match(/<h3>流年<\/h3>/g)?.length).toBe(1)
+  })
+
+  it('各节以断语起笔，男女和不同命盘的判断彼此不同', () => {
+    const maoChart = chartFromLunar({ ...mao, gender: 'male' })
+    const earth = chartFromLunar({
+      year: 2020, month: 4, day: 24, leap: true, hour: 12, minute: 0,
+      gender: 'male', boundary: 'late-zi', longitude: 87.6, placeName: '乌鲁木齐市',
+    })
+    const female = chartFromBeijingClock({ year: 2005, month: 12, day: 23, hour: 8, minute: 37, second: 0 }, {
+      gender: 'female', boundary: 'late-zi', longitude: 120, placeName: '东经120', trueSolar: false,
+    })
+    const readings = [maoChart, earth, female].map((chart) => {
+      const luck = chart.luck.find((item) => item.ganZhi) ?? chart.luck[0]
+      return readChart(chart, { luck, flow: luck.flows[0] })
+    })
+    const bannedOpen = ['年柱、月柱是宾', '体是日主', '做功是主位', '男命以财为妻星', '女命以官杀为夫星', '八字天干地支', '这是原局的路径', '感情能否稳定', '流年只说明', '像灯烛']
+    for (const reading of readings) {
+      expect(reading.sections.map((section) => section.id)).toEqual([
+        'binzhu', 'tiyong', 'zuogong', 'lu', 'personality', 'career', 'wealth', 'marriage', 'kin', 'health', 'dayun', 'liunian',
+      ])
+      for (const section of reading.sections) {
+        const first = section.paragraphs[0]
+        expect(first.length).toBeGreaterThan(24)
+        for (const opener of bannedOpen) expect(first.includes(opener)).toBe(false)
+      }
+      expect(containsBannedClaim(readingText(reading))).toBeNull()
+    }
+    for (const id of ['personality', 'career', 'wealth', 'marriage']) {
+      const lines = readings.map((reading) => reading.sections.find((section) => section.id === id)?.paragraphs[0])
+      expect(new Set(lines).size).toBe(3)
+    }
+    expect(readings[0].sections.find((section) => section.id === 'personality')?.paragraphs[0]).toContain('子月')
+    expect(readings[1].sections.find((section) => section.id === 'career')?.paragraphs[0]).toContain('食伤生财')
+    expect(readings[2].sections.find((section) => section.id === 'marriage')?.paragraphs[0]).toContain('夫星')
+    expect(readings[2].sections.find((section) => section.id === 'marriage')?.paragraphs[0]).not.toContain('妻星')
   })
 })
