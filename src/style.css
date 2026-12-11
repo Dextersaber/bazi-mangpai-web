@@ -380,6 +380,8 @@ td.day-col { background: #f8efe6; }
 
 .note.warn { border-left-color: var(--cinnabar); }
 
+.luck-block .reading p { margin: 0.55rem 0 0; }
+
 .luck-block h3, .essay h3 {
   margin: 1.25rem 0 0.35rem;
   font-size: 1.05rem;
